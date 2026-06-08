@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Шетање -  АИ Систем базиран на знаење</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400;1,600&family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --bg:#0A0A0B;
+  --surface:#111114;
+  --surface2:#18181C;
+  --border:#222228;
+  --border-lit:rgba(255,255,255,0.08);
+  --text:#F0EDE8;
+  --text-dim:#6B6860;
+  --text-mid:#9E9A93;
+  --accent:#E8C97A;
+  --accent2:#C4622D;
+  --accent3:#7A9E8C;
+  --red:#C4622D;
+  --r: 'Cormorant Garamond', Georgia, serif;
+  --s: 'Outfit', sans-serif;
+}
+
+html{scroll-behavior:smooth}
+body{font-family:var(--s);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;cursor:none}
+
+/* CURSOR */
+.cursor{position:fixed;width:8px;height:8px;background:var(--accent);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:transform .1s,width .3s,height .3s,opacity .3s;mix-blend-mode:difference}
+.cursor-ring{position:fixed;width:36px;height:36px;border:1px solid rgba(232,201,122,0.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:transform .15s ease-out,width .3s,height .3s,opacity .3s}
+.cursor.hover{width:4px;height:4px}
+.cursor-ring.hover{width:56px;height:56px;border-color:rgba(232,201,122,0.2)}
+
+/* CANVAS BG */
+#bgCanvas{position:fixed;inset:0;z-index:0;opacity:.4}
+
+/* GRAIN */
+.grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.025;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:grainShift 8s steps(10) infinite}
+@keyframes grainShift{0%,100%{transform:translate(0,0)}10%{transform:translate(-2%,-3%)}20%{transform:translate(3%,2%)}30%{transform:translate(-1%,4%)}40%{transform:translate(4%,-1%)}50%{transform:translate(-3%,3%)}60%{transform:translate(2%,-4%)}70%{transform:translate(-4%,1%)}80%{transform:translate(1%,-2%)}90%{transform:translate(3%,4%)}}
+
+/* LAYOUT */
+.wrap{position:relative;z-index:2;min-height:100vh}
+
+/* ═══ NAV ═══ */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:28px 48px;
+  display:flex;justify-content:space-between;align-items:center;
+  background:linear-gradient(180deg,rgba(10,10,11,.9) 0%,transparent 100%);
+  backdrop-filter:blur(0px)}
+.nav-logo{font-family:var(--r);font-size:22px;font-weight:300;letter-spacing:3px;color:var(--text);text-transform:uppercase}
+.nav-logo span{color:var(--accent);font-style:italic}
+.nav-tag{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--text-dim);font-weight:300}
+
+/* ═══ HERO ═══ */
+.hero{height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;padding:0 24px;position:relative;overflow:hidden}
+
+.hero-eyebrow{font-size:10px;letter-spacing:6px;text-transform:uppercase;color:var(--accent);
+  opacity:0;animation:riseUp .8s .3s ease forwards;font-weight:400;margin-bottom:28px}
+
+.hero h1{font-family:var(--r);font-size:clamp(52px,8vw,108px);font-weight:300;line-height:.95;
+  letter-spacing:-2px;opacity:0;animation:riseUp .9s .5s ease forwards}
+.hero h1 em{font-style:italic;color:var(--accent)}
+.hero h1 strong{font-weight:600;display:block}
+
+.hero-sub{margin-top:28px;font-size:14px;color:var(--text-dim);font-weight:300;
+  letter-spacing:.5px;line-height:1.7;max-width:380px;
+  opacity:0;animation:riseUp .8s .8s ease forwards}
+
+.hero-cta{margin-top:48px;opacity:0;animation:riseUp .8s 1s ease forwards}
+.cta-btn{display:inline-flex;align-items:center;gap:14px;padding:16px 36px;
+  background:transparent;border:1px solid rgba(232,201,122,0.3);border-radius:100px;
+  color:var(--text);font-family:var(--s);font-size:13px;font-weight:400;letter-spacing:2px;
+  text-transform:uppercase;cursor:none;transition:all .4s ease;text-decoration:none}
+.cta-btn:hover{background:rgba(232,201,122,0.07);border-color:rgba(232,201,122,0.6);
+  color:var(--accent);transform:translateY(-2px)}
+.cta-btn .arr{width:20px;height:1px;background:currentColor;position:relative;transition:width .3s}
+.cta-btn .arr::after{content:'';position:absolute;right:0;top:-3px;width:7px;height:7px;
+  border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-45deg)}
+.cta-btn:hover .arr{width:30px}
+
+.hero-scroll{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  opacity:0;animation:fadeIn 1s 1.5s ease forwards}
+.scroll-line{width:1px;height:40px;background:linear-gradient(180deg,transparent,var(--accent));
+  animation:scrollPulse 2s ease-in-out infinite}
+@keyframes scrollPulse{0%,100%{opacity:.3;transform:scaleY(.8)}50%{opacity:1;transform:scaleY(1)}}
+.scroll-txt{font-size:9px;letter-spacing:4px;text-transform:uppercase;color:var(--text-dim)}
+
+@keyframes riseUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ═══ FORM SECTION ═══ */
+.form-section{padding:120px 48px;max-width:1100px;margin:0 auto}
+
+.section-label{font-size:10px;letter-spacing:5px;text-transform:uppercase;
+  color:var(--accent);margin-bottom:60px;display:flex;align-items:center;gap:20px;font-weight:400}
+.section-label::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent)}
+
+/* QUESTION BLOCKS */
+.q-block{margin-bottom:72px;opacity:0;transform:translateY(20px);transition:opacity .6s ease,transform .6s ease}
+.q-block.visible{opacity:1;transform:none}
+
+.q-num{font-family:var(--r);font-size:11px;color:var(--text-dim);letter-spacing:3px;
+  text-transform:uppercase;margin-bottom:12px}
+.q-title{font-family:var(--r);font-size:clamp(26px,3.5vw,40px);font-weight:300;
+  line-height:1.15;margin-bottom:8px;letter-spacing:-.5px}
+.q-title em{font-style:italic;color:var(--accent)}
+.q-hint{font-size:12px;color:var(--text-dim);margin-bottom:28px;font-weight:300;letter-spacing:.3px}
+
+/* CHOICE GRID */
+.choice-grid{display:grid;gap:10px}
+.choice-grid.cols-2{grid-template-columns:repeat(2,1fr)}
+.choice-grid.cols-3{grid-template-columns:repeat(3,1fr)}
+.choice-grid.cols-4{grid-template-columns:repeat(4,1fr)}
+.choice-grid.cols-7{grid-template-columns:repeat(7,1fr)}
+
+.choice{position:relative;padding:20px 22px;background:var(--surface);
+  border:1px solid var(--border);border-radius:12px;cursor:none;
+  transition:all .25s ease;overflow:hidden;user-select:none}
+.choice::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(232,201,122,0),rgba(232,201,122,0.04));
+  opacity:0;transition:opacity .3s}
+.choice:hover{border-color:rgba(232,201,122,0.2);transform:translateY(-2px)}
+.choice:hover::before{opacity:1}
+.choice.on{border-color:var(--accent);background:rgba(232,201,122,0.06)}
+.choice.on::before{opacity:1}
+
+.choice-icon{font-size:22px;margin-bottom:10px;display:block;transition:transform .3s}
+.choice:hover .choice-icon{transform:scale(1.15)}
+.choice-label{font-size:13px;color:var(--text-mid);font-weight:400;transition:color .2s;line-height:1.4}
+.choice.on .choice-label{color:var(--text)}
+.choice-sub{font-size:11px;color:var(--text-dim);margin-top:4px;font-weight:300}
+.choice-check{position:absolute;top:12px;right:12px;width:18px;height:18px;
+  border-radius:50%;border:1px solid var(--border);transition:all .2s;
+  display:flex;align-items:center;justify-content:center}
+.choice.on .choice-check{background:var(--accent);border-color:var(--accent)}
+.choice-check::after{content:'✓';font-size:10px;color:var(--bg);opacity:0;transition:opacity .2s}
+.choice.on .choice-check::after{opacity:1}
+
+/* HORIZONTAL CHIPS */
+.h-chips{display:flex;flex-wrap:wrap;gap:10px}
+.h-chip{padding:10px 22px;border-radius:100px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text-mid);font-size:13px;cursor:none;
+  transition:all .22s;font-family:var(--s);font-weight:300;letter-spacing:.3px}
+.h-chip:hover{border-color:rgba(232,201,122,0.3);color:var(--text);transform:translateY(-1px)}
+.h-chip.on{background:rgba(232,201,122,0.08);border-color:var(--accent);color:var(--accent)}
+
+/* SUBMIT */
+.submit-wrap{margin-top:80px;display:flex;align-items:center;gap:32px}
+.submit-main{position:relative;padding:20px 56px;background:var(--accent);
+  border:none;border-radius:100px;color:var(--bg);font-family:var(--r);
+  font-size:20px;font-weight:600;cursor:none;transition:all .35s ease;
+  letter-spacing:.5px;overflow:hidden}
+.submit-main::before{content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.15),transparent);
+  opacity:0;transition:opacity .3s}
+.submit-main:hover{transform:translateY(-3px);box-shadow:0 20px 60px rgba(232,201,122,.25)}
+.submit-main:hover::before{opacity:1}
+.submit-main:disabled{opacity:.3;cursor:not-allowed;transform:none}
+.submit-note{font-size:12px;color:var(--text-dim);font-weight:300;letter-spacing:.3px;line-height:1.6}
+
+/* ═══ LOADING ═══ */
+#loadingScreen{display:none;position:fixed;inset:0;z-index:200;
+  background:var(--bg);flex-direction:column;align-items:center;justify-content:center}
+#loadingScreen.show{display:flex}
+.load-ring{width:60px;height:60px;border:1px solid var(--border);
+  border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:28px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-title{font-family:var(--r);font-size:28px;font-weight:300;font-style:italic;
+  color:var(--text);margin-bottom:12px}
+.load-sub{font-size:11px;letter-spacing:4px;text-transform:uppercase;
+  color:var(--text-dim);animation:blink 1.5s ease infinite}
+@keyframes blink{0%,100%{opacity:.4}50%{opacity:1}}
+
+/* ═══ RESULTS ═══ */
+#resultsSection{display:none;padding:80px 48px 120px;max-width:1100px;margin:0 auto}
+#resultsSection.show{display:block}
+
+.results-header{margin-bottom:64px}
+.results-eyebrow{font-size:10px;letter-spacing:5px;text-transform:uppercase;
+  color:var(--accent);margin-bottom:16px;font-weight:400}
+.results-title{font-family:var(--r);font-size:clamp(36px,5vw,64px);font-weight:300;
+  line-height:1.05;letter-spacing:-1px}
+.results-title em{font-style:italic;color:var(--accent)}
+
+/* RESULT CARDS */
+.r-card{display:grid;grid-template-columns:1fr 320px;gap:0;margin-bottom:20px;
+  background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  overflow:hidden;transition:border-color .3s,transform .3s;
+  opacity:0;transform:translateY(24px);animation:cardIn .6s ease forwards}
+.r-card:nth-child(1){animation-delay:.1s}
+.r-card:nth-child(2){animation-delay:.2s}
+.r-card:nth-child(3){animation-delay:.3s}
+.r-card:nth-child(4){animation-delay:.4s}
+.r-card:nth-child(5){animation-delay:.5s}
+@keyframes cardIn{to{opacity:1;transform:none}}
+.r-card:hover{border-color:rgba(232,201,122,0.2);transform:translateY(-3px)}
+
+.r-card.gold{border-color:rgba(232,201,122,0.25)}
+.r-card.silver{border-color:rgba(192,192,192,0.2)}
+.r-card.bronze{border-color:rgba(205,127,50,0.2)}
+
+/* LEFT */
+.r-left{padding:36px 40px;border-right:1px solid var(--border)}
+.r-rank-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.r-rank{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--text-dim);font-weight:400}
+.r-score{font-family:var(--r);font-size:13px;color:var(--accent);
+  background:rgba(232,201,122,0.08);border:1px solid rgba(232,201,122,0.15);
+  padding:4px 14px;border-radius:100px}
+
+.r-name{font-family:var(--r);font-size:clamp(28px,3.5vw,44px);font-weight:300;
+  line-height:1.1;margin-bottom:6px;letter-spacing:-.5px}
+.r-meta{font-size:12px;color:var(--text-dim);margin-bottom:20px;font-weight:300;letter-spacing:.3px}
+.r-meta span{color:var(--text-mid)}
+
+.r-opis{font-family:var(--r);font-size:15px;font-style:italic;color:var(--text-mid);
+  line-height:1.65;margin-bottom:24px;font-weight:300}
+
+/* META TAGS */
+.r-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.r-tag{padding:4px 13px;border-radius:100px;font-size:11px;font-weight:300;letter-spacing:.3px;
+  background:var(--surface2);border:1px solid var(--border);color:var(--text-mid)}
+.r-tag.green{background:rgba(122,158,140,.08);border-color:rgba(122,158,140,.2);color:var(--accent3)}
+
+/* PRAVILA */
+.r-rules{background:var(--surface2);border:1px solid var(--border);
+  border-radius:10px;padding:16px 18px;margin-bottom:18px}
+.r-rules-title{font-size:10px;letter-spacing:3px;text-transform:uppercase;
+  color:var(--accent3);margin-bottom:12px;font-weight:400}
+.r-rule{font-size:12px;color:var(--text-dim);padding:4px 0;
+  display:flex;align-items:flex-start;gap:10px;line-height:1.5;font-weight:300}
+.r-rule::before{content:'→';color:var(--accent3);font-size:11px;flex-shrink:0;margin-top:1px}
+
+.r-explain{font-size:11px;color:var(--text-dim);line-height:1.6;font-weight:300;
+  padding-top:16px;border-top:1px solid var(--border)}
+
+/* RIGHT — BARS */
+.r-right{padding:36px 32px;background:var(--surface2);display:flex;flex-direction:column;justify-content:center}
+.r-bars-title{font-size:10px;letter-spacing:3px;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:24px;font-weight:400}
+.r-bar-row{display:flex;align-items:center;gap:12px;margin-bottom:13px}
+.r-bar-lbl{font-size:11px;color:var(--text-dim);width:82px;flex-shrink:0;font-weight:300}
+.r-bar-track{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.r-bar-fill{height:100%;border-radius:2px;width:0;transition:width 1.2s cubic-bezier(.4,0,.2,1)}
+.r-bar-val{font-size:11px;color:var(--text-dim);width:22px;text-align:right;font-weight:300}
+
+/* KNN DISPLAY */
+.knn-row{margin-top:20px;padding-top:18px;border-top:1px solid var(--border)}
+.knn-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--text-dim);margin-bottom:10px;font-weight:400}
+.knn-bar-wrap{display:flex;align-items:center;gap:12px}
+.knn-track{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.knn-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:2px;width:0;transition:width 1.4s cubic-bezier(.4,0,.2,1)}
+.knn-val{font-size:12px;color:var(--accent);font-weight:400}
+
+/* RESET */
+.reset-area{margin-top:48px;text-align:center}
+.reset-link{display:inline-flex;align-items:center;gap:12px;font-size:12px;letter-spacing:3px;
+  text-transform:uppercase;color:var(--text-dim);cursor:none;transition:color .2s;
+  background:none;border:none;font-family:var(--s)}
+.reset-link:hover{color:var(--accent)}
+.reset-link::before{content:'←';font-size:16px}
+
+/* DIVIDER LINE */
+.h-divider{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);
+  margin:0 48px}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  nav{padding:20px 24px}
+  .form-section{padding:80px 24px}
+  .choice-grid.cols-4{grid-template-columns:repeat(2,1fr)}
+  .choice-grid.cols-7{grid-template-columns:repeat(4,1fr)}
+  .choice-grid.cols-3{grid-template-columns:repeat(2,1fr)}
+  .r-card{grid-template-columns:1fr}
+  .r-left{border-right:none;border-bottom:1px solid var(--border);padding:28px 24px}
+  .r-right{padding:24px}
+  #resultsSection{padding:60px 24px 80px}
+  .submit-wrap{flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<canvas id="bgCanvas"></canvas>
+<div class="grain"></div>
+
+<div class="wrap">
+  <!-- NAV -->
+  <nav>
+    <div class="nav-logo">Шетање</span></div>
+    
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <p class="hero-eyebrow">Систем за Препораки на Патување</p>
+    <h1>
+      Шетај си кај шо<br>
+      <em>ти сака</em>
+      <strong>душичката?</strong>
+    </h1>
+    <p class="hero-sub">ШЕТАЊЕ ги анализира твоите опции и ти препорачува дестинацијата создадена само за тебе.</p>
+    <div class="hero-cta">
+      <a href="#form" class="cta-btn">
+        Почни го патувањето
+        <span class="arr"></span>
+      </a>
+    </div>
+    <div class="hero-scroll">
+      <span class="scroll-txt">Oди надолу</span>
+      <div class="scroll-line"></div>
+    </div>
+  </section>
+
+  <div class="h-divider"></div>
+
+  <!-- FORM -->
+  <section class="form-section" id="form">
+    <div class="section-label">Твој профил</div>
+
+    <!-- Q1 -->
+    <div class="q-block" data-q="1">
+      <div class="q-num">Прашање 01</div>
+      <h2 class="q-title">Што е <em>најважно</em> за тебе?</h2>
+      <p class="q-hint">Избери 1 до 3 приоритети</p>
+      <div class="choice-grid cols-7" id="prioriteti">
+        <div class="choice" data-val="romantika"><span class="choice-icon">💑</span><div class="choice-label">Романтика</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="avantura"><span class="choice-icon">🧗</span><div class="choice-label">Авантура</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="kultura"><span class="choice-icon">🏛</span><div class="choice-label">Култура</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="relaksacija"><span class="choice-icon">🧘</span><div class="choice-label">Опуштање</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="priroda"><span class="choice-icon">🌲</span><div class="choice-label">Природа</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="gastro"><span class="choice-icon">🍷</span><div class="choice-label">Гастрономија</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="semejstvo"><span class="choice-icon">👨‍👩‍👧</span><div class="choice-label">Семејство</div><div class="choice-check"></div></div>
+      </div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="q-block" data-q="2">
+      <div class="q-num">Прашање 02</div>
+      <h2 class="q-title">Каква <em>клима</em> преферираш?</h2>
+      <p class="q-hint">Избери едно</p>
+      <div class="choice-grid cols-3" id="klima">
+        <div class="choice" data-val="tropska"><span class="choice-icon">☀️</span><div class="choice-label">Тропска</div><div class="choice-sub">Топло, влажно, плажа</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="mediteranska"><span class="choice-icon">🌊</span><div class="choice-label">Медитеранска</div><div class="choice-sub">Топло лето, благи зими</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="umerena"><span class="choice-icon">🍂</span><div class="choice-label">Умерена</div><div class="choice-sub">Четири годишни времиња</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="hladna"><span class="choice-icon">❄️</span><div class="choice-label">Студена</div><div class="choice-sub">Снег, аурора, фјордови</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="suva"><span class="choice-icon">🏜</span><div class="choice-label">Сушна</div><div class="choice-sub">Пустина, топло и суво</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="planinska"><span class="choice-icon">⛰️</span><div class="choice-label">Планинска</div><div class="choice-sub">Свежо, trek, природа</div><div class="choice-check"></div></div>
+      </div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="q-block" data-q="3">
+      <div class="q-num">Прашање 03</div>
+      <h2 class="q-title">Каков е твојот <em>буџет?</em></h2>
+      <p class="q-hint">По лице, на неделно ниво</p>
+      <div class="choice-grid cols-4" id="budzet">
+        <div class="choice" data-val="evtin"><span class="choice-icon">💚</span><div class="choice-label">Низок Буџет</div><div class="choice-sub">до 500€ / нед.</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="sreden"><span class="choice-icon">💛</span><div class="choice-label">Среден Буџет</div><div class="choice-sub">500–1200€</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="visok"><span class="choice-icon">🟠</span><div class="choice-label">Висок Буџет</div><div class="choice-sub">1200–3000€</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="mnogu_visok"><span class="choice-icon">💎</span><div class="choice-label">Луксузен</div><div class="choice-sub">3000€+</div><div class="choice-check"></div></div>
+      </div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="q-block" data-q="4">
+      <div class="q-num">Прашање 04</div>
+      <h2 class="q-title">Опкружување</h2>
+      <p class="q-hint">Твојата преференција за гужва</p>
+      <div class="choice-grid cols-3" id="guzva_pref">
+        <div class="choice" data-val="niska"><span class="choice-icon">🧘</span><div class="choice-label">Сакам мир</div><div class="choice-sub">Скриени местенца</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="sredno"><span class="choice-icon">🤝</span><div class="choice-label">Балансирано</div><div class="choice-sub">Ни премногу, ни малку</div><div class="choice-check"></div></div>
+        <div class="choice" data-val="visoka"><span class="choice-icon">🎉</span><div class="choice-label">Не ме смета</div><div class="choice-sub">Живописни места</div><div class="choice-check"></div></div>
+      </div>
+    </div>
+
+    <!-- Q5 -->
+    <div class="q-block" data-q="5">
+      <div class="q-num">Прашање 05</div>
+      <h2 class="q-title">Тип на <em>дестинација?</em></h2>
+      <p class="q-hint">Опционално — остави сè ако не е важно</p>
+      <div class="h-chips" id="tip_pref">
+        <div class="h-chip on" data-val="bilo_koj">🗺 Сè е добро</div>
+        <div class="h-chip" data-val="ostrov">🏝 Остров</div>
+        <div class="h-chip" data-val="grad">🌆 Град</div>
+        <div class="h-chip" data-val="priroda">🌲 Природа / Дивина</div>
+      </div>
+    </div>
+
+    <!-- SUBMIT -->
+    <div class="submit-wrap">
+      <button class="submit-main" id="submitBtn" onclick="pobrajPreporaci()">
+        Пронајди ја мојата идеална дестинација
+      </button>
+      
+    </div>
+  </section>
+
+  <!-- LOADING -->
+  <div id="loadingScreen">
+    <div class="load-ring"></div>
+    <div class="load-title">Пресметува…</div>
+    <div class="load-sub">Forward Chaining · kNN · Scoring</div>
+  </div>
+
+  <!-- RESULTS -->
+  <section id="resultsSection">
+    <div class="results-header">
+      <p class="results-eyebrow">Твоите препораки</p>
+      <h2 class="results-title">Дестинации<br>создадени за <em>тебе</em></h2>
+    </div>
+    <div id="resultsList"></div>
+    <div class="reset-area">
+      <button class="reset-link" onclick="resetForma()">Пробај со нови опции</button>
+    </div>
+  </section>
+
+</div><!-- /wrap -->
+
+<script>
+// ═══ CUSTOM CURSOR ═══
+const cur = document.getElementById('cursor');
+const curR = document.getElementById('cursorRing');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cur.style.left=mx+'px';cur.style.top=my+'px'});
+function animRing(){rx+=(mx-rx)*.12;ry+=(my-ry)*.12;curR.style.left=rx+'px';curR.style.top=ry+'px';requestAnimationFrame(animRing)}
+animRing();
+document.querySelectorAll('button,.choice,.h-chip,.cta-btn,.reset-link').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{cur.classList.add('hover');curR.classList.add('hover')});
+  el.addEventListener('mouseleave',()=>{cur.classList.remove('hover');curR.classList.remove('hover')});
+});
+
+// ═══ CANVAS BG ═══
+const canvas=document.getElementById('bgCanvas');
+const ctx=canvas.getContext('2d');
+let W,H,particles=[];
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight}
+resize();window.addEventListener('resize',resize);
+class Particle{constructor(){this.reset()}reset(){this.x=Math.random()*W;this.y=Math.random()*H;this.r=Math.random()*1.5+.5;this.vx=(Math.random()-.5)*.15;this.vy=(Math.random()-.5)*.15;this.life=Math.random();this.maxLife=Math.random()*200+100}update(){this.x+=this.vx;this.y+=this.vy;this.life++;if(this.life>this.maxLife||this.x<0||this.x>W||this.y<0||this.y>H)this.reset()}draw(){const a=Math.sin(this.life/this.maxLife*Math.PI)*.4;ctx.beginPath();ctx.arc(this.x,this.y,this.r,0,Math.PI*2);ctx.fillStyle=`rgba(232,201,122,${a})`;ctx.fill()}}
+for(let i=0;i<80;i++)particles.push(new Particle());
+function drawBg(){ctx.clearRect(0,0,W,H);particles.forEach(p=>{p.update();p.draw()});requestAnimationFrame(drawBg)}
+drawBg();
+
+// ═══ SCROLL REVEAL ═══
+const obs=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')})},{threshold:.15});
+document.querySelectorAll('.q-block').forEach(el=>obs.observe(el));
+
+// ═══ STATE ═══
+const state={prioriteti:[],klima:null,budzet:null,guzva_pref:null,tip_pref:'bilo_koj'};
+
+// MULTI SELECT (prioriteti, max 3)
+document.querySelectorAll('#prioriteti .choice').forEach(c=>{
+  c.addEventListener('click',()=>{
+    const v=c.dataset.val;
+    if(c.classList.contains('on')){c.classList.remove('on');state.prioriteti=state.prioriteti.filter(x=>x!==v)}
+    else{if(state.prioriteti.length>=3)return;c.classList.add('on');state.prioriteti.push(v)}
+  });
+});
+
+// SINGLE SELECT
+function setupSingle(id,key,def=null){
+  const opts=document.querySelectorAll(`#${id} .choice`);
+  if(def){opts.forEach(o=>{if(o.dataset.val===def)o.classList.add('on')});state[key]=def}
+  opts.forEach(o=>{o.addEventListener('click',()=>{opts.forEach(x=>x.classList.remove('on'));o.classList.add('on');state[key]=o.dataset.val})});
+}
+setupSingle('klima','klima');
+setupSingle('budzet','budzet');
+setupSingle('guzva_pref','guzva_pref');
+
+// CHIP SELECT (tip_pref)
+document.querySelectorAll('#tip_pref .h-chip').forEach(c=>{
+  c.addEventListener('click',()=>{
+    document.querySelectorAll('#tip_pref .h-chip').forEach(x=>x.classList.remove('on'));
+    c.classList.add('on');state.tip_pref=c.dataset.val;
+  });
+});
+
+// ═══ SUBMIT ═══
+async function pobrajPreporaci(){
+  if(!state.prioriteti.length){alert('Избери барем еден приоритет!');return}
+  if(!state.klima||!state.budzet||!state.guzva_pref){alert('Пополни ги сите полиња!');return}
+  document.querySelector('.form-section').style.display='none';
+  document.getElementById('loadingScreen').classList.add('show');
+  try{
+    const res=await fetch('/preporaci',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(state)});
+    const data=await res.json();
+    prikaziRezultati(data.rezultati);
+  }catch(e){alert('Грешка при поврзување со серверот.');resetForma()}
+}
+
+// ═══ RENDER ═══
+const BAR_COLORS={romantika:'#C4622D',kultura:'#D4A84B',avantura:'#7A9E8C',relaksacija:'#8BA3C7',priroda:'#6B9E5E',gastro:'#B87333',semejstvo:'#9E7AB5'};
+const BAR_LBL={romantika:'Романтика',kultura:'Култура',avantura:'Авантура',relaksacija:'Опуштање',priroda:'Природа',gastro:'Гастрономија',semejstvo:'Семејство'};
+const RANKS=['🥇 Прва','🥈 Втора','🥉 Трета','Четврта','Петта'];
+const CARD_CLS=['gold','silver','bronze','',''];
+
+const KLIMA_LBL={tropska:'☀ Тропска',mediteranska:'🌊 Медитеранска',umerena:'🍂 Умерена',hladna:'❄ Студена',suva:'🏜 Сушна',planinska:'⛰ Планинска'};
+const TIP_LBL={ostrov:'🏝 Остров',grad:'🌆 Град',priroda:'🌲 Природа',region:'🗺 Регион',zemja:'🌍 Земја'};
+const BDZ_LBL={evtin:'💚 Буџетски',sreden:'💛 Среден',visok:'🟠 Висок',mnogu_visok:'💎 Луксузен'};
+const GZV_LBL={niska:'👤 Мирно',sredno:'👥 Балансирано',visoka:'👥👥 Гужвено',mnogu_visoka:'👥👥👥 Многу'};
+
+function prikaziRezultati(rezultati){
+  document.getElementById('loadingScreen').classList.remove('show');
+  const sec=document.getElementById('resultsSection');
+  sec.classList.add('show');
+  const list=document.getElementById('resultsList');
+  list.innerHTML='';
+
+  rezultati.forEach((r,i)=>{
+    const barsHtml=Object.entries(r.scores).map(([k,v])=>`
+      <div class="r-bar-row">
+        <span class="r-bar-lbl">${BAR_LBL[k]}</span>
+        <div class="r-bar-track"><div class="r-bar-fill" style="background:${BAR_COLORS[k]}" data-target="${v*10}"></div></div>
+        <span class="r-bar-val">${v}</span>
+      </div>`).join('');
+
+    const pravilaHtml=r.aktivirani_pravila.length?`
+      <div class="r-rules">
+        <div class="r-rules-title">Активирани правила · ${r.pravila_count}</div>
+        ${r.aktivirani_pravila.map(p=>`<div class="r-rule">${p}</div>`).join('')}
+      </div>`:'';
+
+    const tagsHtml=[
+      KLIMA_LBL[r.klima]||r.klima,
+      TIP_LBL[r.tip]||r.tip,
+      BDZ_LBL[r.budzet]||r.budzet,
+      GZV_LBL[r.guzva]||r.guzva,
+    ].map(t=>`<span class="r-tag">${t}</span>`).join('');
+
+    const najdHtml=r.najdobro_za.map(t=>`<span class="r-tag green">${t}</span>`).join('');
+
+    const card=document.createElement('div');
+    card.className=`r-card ${CARD_CLS[i]||''}`;
+    card.innerHTML=`
+      <div class="r-left">
+        <div class="r-rank-row">
+          <span class="r-rank">${RANKS[i]||`${i+1}-та`} препорака</span>
+          <span class="r-score">Поени ${r.finalen_skor}</span>
+        </div>
+        <div class="r-name">${r.ime}</div>
+        <div class="r-meta"><span>${r.zemja}</span> · ${r.kontinent} · kNN ${r.knn_skor}%</div>
+        <div class="r-opis">${r.opis}</div>
+        <div class="r-tags">${tagsHtml}</div>
+        <div class="r-tags">${najdHtml}</div>
+        ${pravilaHtml}
+        <div class="r-explain">🔍 ${r.objasnenije}</div>
+      </div>
+      <div class="r-right">
+        <div class="r-bars-title">Профил на дестинацијата</div>
+        ${barsHtml}
+        <div class="knn-row">
+          <div class="knn-label">kNN совпаѓање</div>
+          <div class="knn-bar-wrap">
+            <div class="knn-track"><div class="knn-fill" data-target="${r.knn_skor}"></div></div>
+            <span class="knn-val">${r.knn_skor}%</span>
+          </div>
+        </div>
+      </div>`;
+    list.appendChild(card);
+  });
+
+  setTimeout(()=>{
+    document.querySelectorAll('.r-bar-fill').forEach(el=>{el.style.width=el.dataset.target+'%'});
+    document.querySelectorAll('.knn-fill').forEach(el=>{el.style.width=el.dataset.target+'%'});
+  },200);
+
+  sec.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ═══ RESET ═══
+function resetForma(){
+  state.prioriteti=[];state.klima=null;state.budzet=null;state.guzva_pref=null;state.tip_pref='bilo_koj';
+  document.querySelectorAll('.choice.on,.h-chip.on').forEach(el=>el.classList.remove('on'));
+  document.querySelector('#tip_pref [data-val="bilo_koj"]').classList.add('on');
+  document.querySelector('.form-section').style.display='block';
+  document.getElementById('resultsSection').classList.remove('show');
+  document.getElementById('resultsList').innerHTML='';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>
